@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orden de pedido</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2ef;color:#153d35;font:16px system-ui,sans-serif}
+main{max-width:910px;margin:4vh auto;background:white;border-radius:14px;box-shadow:0 10px 40px #143e3510;border-top:7px solid #115849;padding:36px 42px}
+header,.foot,.totals,.tools,.actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #d6e2dd;padding-bottom:22px}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:0}
+.logo{display:flex;gap:14px;align-items:center}
+svg{width:46px;height:46px;flex:none}
+#ref{background:#ecf4e9;font:600 15px monospace;padding:9px 12px;border-radius:6px;white-space:nowrap}
+.client{display:grid;grid-template-columns:2fr 1fr .7fr;gap:16px;margin:24px 0}
+label{font-size:13px;font-weight:650;min-width:0}
+input,select,button,a,textarea{font:inherit;color:inherit;border-radius:7px}
+input,select,textarea{width:100%;min-width:0;border:1px solid #cedbd5;background:white;padding:10px;height:44px;font-size:16px;font-weight:400}
+label input{margin-top:6px}input[readonly]{background:#f5f8f6}
+:focus-visible{outline:2px solid #168165;outline-offset:1px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{background:#174e42;text-align:left;color:white;padding:13px 10px;font-size:13px;font-weight:600}
+th:first-child{border-radius:8px 0 0 0;width:44px;text-align:center}
+th:nth-child(3){width:22%}th:nth-child(4){width:18%}th:last-child{width:46px;border-radius:0 8px 0 0}
+td{padding:5px;border:1px solid #dee7e2}
+td:first-child{font:14px monospace;text-align:center;color:#668177}
+td input,td select{border-color:transparent;padding:6px;background:transparent}
+td input:hover,td select:hover{background:#f1f7f4}
+td select:disabled{opacity:1;color:#33594d;appearance:none}
+.quantity,th:nth-child(4){text-align:right}
+button,a{display:inline-flex;justify-content:center;align-items:center;text-decoration:none;border:none;padding:12px 16px;cursor:pointer;background:#e6f2eb;font-weight:650}
+button:hover,a:hover{filter:brightness(.94)}
+.remove{background:transparent;color:#9a5141;font:24px system-ui;width:100%;padding:4px}
+p{font-size:14px;color:#536a62;margin:0;line-height:1.55}
+.tools{margin:16px 0 28px}.tools button{flex:none}
+.totals{margin-left:auto;max-width:360px;padding:16px 20px;background:#f2f6ed;border-radius:10px;font-size:13px}
+.totals div{flex:1}.totals div+div{border-left:1px solid #cddaca;padding-left:18px}
+b{display:block;font-size:21px;margin-top:4px}
+.foot{border-top:1px solid #d6e2dd;padding-top:22px;margin-top:24px}
+.primary{background:#105847;color:white;min-height:48px}
+dialog{border:none;border-radius:15px;width:min(94%,510px);padding:22px;color:inherit}
+dialog::backdrop{background:#102f29a6}h2{margin:0 0 10px}
+textarea{height:35vh;line-height:1.5;background:#f6f8f4;margin:14px 0}
+.actions{flex-wrap:wrap;gap:8px}.actions a{flex:1;white-space:nowrap}
+@media(max-width:660px){
+ main{margin:0;padding:20px 12px;border-radius:0}header{padding-bottom:16px}svg{display:none}#ref{padding:7px;font-size:12px}
+ .client{grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.client label:first-child{grid-column:1/-1}
+ table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1.2fr 1fr 36px;gap:6px;background:#f3f7f5;padding:10px;border-radius:10px;margin-bottom:10px;position:relative}
+ td{border:0;padding:0;min-width:0}td:first-child{position:absolute;top:24px;left:12px}
+ td:nth-child(2){grid-column:1/3;margin-left:26px}td:last-child{grid-column:3;grid-row:1}
+ td:nth-child(3){grid-column:1}td:nth-child(4){grid-column:2/4}
+ td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;margin:3px}
+ td input,td select{background:white;border-color:#cedbd5}
+ .foot,.tools{flex-direction:column;align-items:stretch}.foot{text-align:center}.totals{max-width:none}
+}
+</style></head>
+<body><main>
+<header><div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#115849"/><path d="M13 10h22v28l-5-3-6 3-6-3-5 3zm6 8h10m-10 6h10m-10 6h5" fill="none" stroke="#daf4ae" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><h1>Orden de pedido</h1></div><span id="ref"></span></header>
+<form id="order" novalidate autocomplete="off">
+<div class="client"><label>Nombre del cliente<input id="client" autocomplete="name" placeholder="Nombre completo" required pattern=".*\S.*" maxlength="120"></label><label>Fecha<input id="date" readonly></label><label>Hora<input id="time" readonly></label></div>
+<table aria-label="Productos del pedido">
+<thead><tr><th>#</th><th>Producto</th><th>Presentación</th><th>Cantidad</th><th aria-label="Quitar"></th></tr></thead>
+<tbody id="rows"></tbody></table>
+<datalist id="suggestions"></datalist>
+<div class="tools"><button type="button" id="add">＋ Agregar fila</button><p>Escribí un producto o elegí una sugerencia. Las filas vacías se omiten.</p></div>
+<div class="totals" aria-live="polite"><div>Unidades<b id="units"></b></div><div>A granel<b id="weight"></b></div></div>
+<div class="foot"><p>WhatsApp · <strong>+506 7094 2499</strong></p><button class="primary">Revisar pedido →</button></div>
+</form></main>
+<template id="item"><tr>
+<td></td><td><input class="product" list="suggestions" placeholder="Escribí un producto" maxlength="120"></td>
+<td data-label="Presentación"><select class="unit"><option value="und">Unidad</option><option value="kg">Granel (kg)</option></select></td>
+<td data-label="Cantidad"><input class="quantity" inputmode="numeric" placeholder="Und" maxlength="12"></td>
+<td><button type="button" class="remove" title="Quitar fila">×</button></td>
+</tr></template>
+<dialog id="review"><h2>Resumen del pedido</h2><p id="notice"></p><textarea readonly id="body" aria-label="Contenido del pedido"></textarea>
+<div class="actions"><button id="edit">Editar</button><button id="copy">Copiar</button><a id="wa" class="primary">Abrir WhatsApp →</a></div></dialog>
+<script type="application/json" id="catalog">[["Jamón ahumado","und"],["Jamón cuadrado","kg"],["Salchichón de 500 g","und"],["Salchichón sin chile","kg"]]</script>
+<script>
+const $=id=>document.getElementById(id),rows=$('rows'),catalog=JSON.parse($('catalog').textContent);
+function stamp(){
+ const d=new Date(),pad=n=>String(n).padStart(2,'0');
+ $('date').value=[pad(d.getDate()),pad(d.getMonth()+1),d.getFullYear()].join('/');
+ $('time').value=pad(d.getHours())+':'+pad(d.getMinutes());
+}
+stamp();setInterval(()=>{if(!$('review').open)stamp()},10000);
+const fmt=n=>n.toLocaleString('es-CR',{maximumFractionDigits:3});
+$('ref').textContent='N.º '+Math.random().toString(36).slice(2,8).toUpperCase();
+for(const [name,mode] of catalog)$('suggestions').append(new Option(mode==='kg'?'Granel (kg)':'Unidad',name));
+const key=t=>t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+function update(){
+ let u=0,g=0,lines=[],active=0;
+ Array.from(rows.children).forEach((r,i)=>{
+ const p=r.querySelector('.product'),s=r.querySelector('.unit'),q=r.querySelector('.quantity'),v=q.value.trim(),name=p.value.trim();
+ const match=catalog.find(([n])=>key(n)===key(name));
+ if(match)s.value=match[1];
+ else if(s.disabled)s.value='und';
+ s.disabled=!!match;
+ const kg=s.value==='kg';
+ r.cells[0].textContent=String(i+1).padStart(2,'0');
+ q.placeholder=kg?'Kg':'Und';q.inputMode=kg?'decimal':'numeric';
+ [p,s,q,r.querySelector('button')].forEach((el,j)=>el.setAttribute('aria-label',['Producto','Presentación',kg?'Peso en kg':'Unidades','Quitar fila'][j]+' '+(i+1)));
+ p.setCustomValidity('');q.setCustomValidity('');
+ if(!name&&!v)return;
+ active++;
+ if(!name)p.setCustomValidity('Escribí el nombre del producto.');
+ const n=Number(v.replace(',','.')),ok=(kg?/^\d+(?:[.,]\d{1,3})?$/:/^\d+$/).test(v)&&n>0;
+ if(!ok)q.setCustomValidity(kg?'Ingresá un peso positivo, por ejemplo 1,25 kg, con hasta tres decimales.':'Ingresá una cantidad entera mayor que cero.');
+ if(ok&&name){
+ if(kg)g+=Math.round(n*1000);else u+=n;
+ lines.push((lines.length+1)+'. '+(match?match[0]:name)+' — '+fmt(n)+(kg?' kg':' und'));
+ }
+ });
+ if(!active)rows.querySelector('.product').setCustomValidity('Agregá al menos un producto.');
+ $('units').textContent=fmt(u)+' und';$('weight').textContent=fmt(g/1000)+' kg';
+ return lines;
+}
+function add(focus){
+ const r=$('item').content.firstElementChild.cloneNode(true),p=r.querySelector('.product');
+ r.querySelector('button').onclick=()=>{r.remove();if(!rows.children.length)add(true);else update()};
+ rows.append(r);update();if(focus)p.focus();
+}
+for(let i=0;i<4;i++)add(false);
+$('add').onclick=()=>add(true);rows.oninput=rows.onchange=update;
+rows.onkeydown=e=>{
+ if(e.key!=='Enter'||!e.target.matches('.quantity'))return;
+ e.preventDefault();const lines=update(),r=e.target.closest('tr');
+ if(!r.querySelector('.product').reportValidity()||!e.target.reportValidity())return;
+ if(r.nextElementSibling)r.nextElementSibling.querySelector('.product').focus();else add(true);
+};
+$('edit').onclick=()=>$('review').close();
+$('copy').onclick=async()=>{const t=$('body');t.select();try{await navigator.clipboard.writeText(t.value);$('copy').textContent='Copiado'}catch{$('copy').textContent=document.execCommand('copy')?'Copiado':'Copiá el texto seleccionado'}};
+$('order').onsubmit=e=>{
+ e.preventDefault();stamp();const lines=update();if(!e.target.reportValidity())return;
+ const msg=['*Pedido '+$('ref').textContent+'*','Cliente: '+$('client').value.trim(),'Fecha: '+$('date').value+' · '+$('time').value,'','*Productos*',...lines,'','*Total:* '+$('units').textContent+' y '+$('weight').textContent].join('\n');
+ $('body').value=msg;$('copy').textContent='Copiar';
+ const encoded=encodeURIComponent(msg),long=encoded.length>1750;
+ $('wa').href='https://wa.me/50670942499'+(long?'':'?text='+encoded);
+ $('notice').textContent=long?'Pedido largo. Copiá el texto, abrí WhatsApp y pegalo en el chat del +506 7094 2499 antes de enviar.':'Revisá las cantidades. En WhatsApp, pulsá Enviar para confirmar el pedido al +506 7094 2499.';
+ $('review').showModal();
+};
+</script></body></html>
