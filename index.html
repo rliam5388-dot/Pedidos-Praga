@@ -161,12 +161,19 @@ function buildLink(){
  const msg=['*Pedido '+$('ref').textContent+'*','Cliente: '+$('client').value.trim(),'Fecha: '+$('date').textContent+' · '+$('time').textContent,...(pickup.value?['Retiro: '+pickup.value.split('-').reverse().join('/')]:[]),'','*Productos*',...items.map((item,i)=>(i+1)+'. '+item.name+' — '+quantity(item)),'','*Total:* '+$('units').textContent+' y '+$('weight').textContent,...(notes?['','Observaciones: '+notes]:[])].join('\n');
  return 'https://wa.me/50670942499?text='+encodeURIComponent(msg)
 }
+// Copia del pedido por correo, sin abrir la app de correo
+function sendCopy(link){
+ const data=new URLSearchParams({_subject:'Pedido '+$('ref').textContent+' - '+$('client').value.trim(),_captcha:'false',Pedido:new URL(link).searchParams.get('text')});
+ fetch('https://formsubmit.co/ajax/jorrodriguez051@gmail.com',{method:'POST',headers:{Accept:'application/json'},body:data,keepalive:true}).catch(()=>{});
+}
 $('send').onclick=()=>{
  if(!$('client').value.trim())return fail($('client'),'Ingresá el nombre del cliente.');
  if((p.value.trim()||q.value.trim())&&!add())return;
  if(!items.length)return fail(p,'Agregá un producto para enviar el pedido.');
  if(pickup.value&&pickup.value<today())return fail(pickup,'La fecha de retiro no puede ser anterior a hoy.');
- window.location.href=buildLink();
+ const link=buildLink();
+ sendCopy(link);
+ window.location.href=link;
 };
 sync();
 </script></body></html>
