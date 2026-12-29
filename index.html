@@ -88,7 +88,41 @@ p{margin:0;color:#536a62;font-size:14px;line-height:1.5}
 <div class="foot"><p>WhatsApp · +506 7094 2499</p><button id="send" class="primary">Enviar por WhatsApp →</button></div>
 <p id="copyNotice" hidden>Al abrir WhatsApp también se solicita una copia por correo para el negocio.</p></main>
 <script type="application/json" id="catalog">[["Jamón ahumado","und"],["Jamón cuadrado","kg"],["Salchichón de 500 g","und"],["Salchichón sin chile","kg"]]</script>
-<script>
+<script id="pedidoJS">
+// Comparar el documento publicado con la plantilla antes de completar fecha y pedido.
+if (/^https?:$/.test(location.protocol)) {
+ const signature=doc=>['title','style','main','#catalog','#pedidoJS'].map(sel=>doc.querySelector(sel)?.innerHTML).join('\n');
+ const initial=signature(document);
+ const page=new URL(location.href);
+ const justUpdated=page.searchParams.has('_actualizado');
+ page.searchParams.delete('_actualizado');
+ if(justUpdated)try{history.replaceState(history.state,'',page.href)}catch{}
+ let lastCheck=justUpdated?Date.now():0, checking=false, touched=false;
+ document.addEventListener('input',()=>{touched=true},{once:true});
+ function occupied(){
+   return touched || !!document.querySelector('#rows tr, input:focus, textarea:focus, select:focus') ||
+    ['client','product','qty','pickup','notes'].some(id=>document.getElementById(id).value);
+ }
+ async function checkVersion(){
+  if(checking||document.hidden||occupied()||Date.now()-lastCheck<60000)return;
+  checking=true;
+  lastCheck=Date.now();
+  try{
+   const url=new URL(page);
+   url.searchParams.set('_actualizado',String(lastCheck));
+   const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
+   if(!response.ok)return;
+   const fresh=new DOMParser().parseFromString(await response.text(),'text/html');
+   if(fresh.querySelector('#pedidoJS')&&fresh.querySelector('#send')&&signature(fresh)!==initial&&!occupied()&&!document.hidden)
+    location.replace(url.href);
+  }catch{ /* Una falla de conexión no debe interrumpir un pedido. */ }
+  finally{checking=false}
+ }
+ window.addEventListener('pageshow',checkVersion);
+ document.addEventListener('visibilitychange',checkVersion);
+ setInterval(checkVersion,300000);
+}
+
 const $=id=>document.getElementById(id),rows=$('rows'),catalog=JSON.parse($('catalog').textContent);
 function stamp(){
  const d=new Date(),pad=n=>String(n).padStart(2,'0');
@@ -96,7 +130,9 @@ function stamp(){
  $('time').textContent=pad(d.getHours())+':'+pad(d.getMinutes());
 }
 const fmt=n=>n.toLocaleString('es-CR',{maximumFractionDigits:3});
-$('ref').textContent='N.º '+Math.random().toString(36).slice(2,8).toUpperCase();
+function referencia(){return 'N.º '+Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()}
+$('ref').textContent=referencia();
+let previousOrder='';
 const key=t=>t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
 stamp();setInterval(stamp,15000);
 const pickup=$('pickup'),today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
@@ -182,6 +218,9 @@ $('send').onclick=()=>{
  if((p.value.trim()||q.value.trim())&&!add())return;
  if(!items.length)return fail(p,'Agregá un producto para enviar el pedido.');
  if(pickup.value&&pickup.value<today())return fail(pickup,'La fecha de retiro no puede ser anterior a hoy.');
+ const fingerprint=JSON.stringify([$('client').value.trim(),pickup.value,$('notes').value.trim(),items]);
+ if(previousOrder&&previousOrder!==fingerprint)$('ref').textContent=referencia();
+ previousOrder=fingerprint;
  const link=buildLink();
  try{sendCopy(link)}catch{console.warn('Copia no disponible.')}
  window.location.href=link;
