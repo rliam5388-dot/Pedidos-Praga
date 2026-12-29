@@ -163,7 +163,8 @@ function buildLink(){
 }
 // Copia del pedido por correo, sin abrir la app de correo
 function sendCopy(link){
- const data=new URLSearchParams({_subject:'Pedido '+$('ref').textContent+' - '+$('client').value.trim(),_captcha:'false',Pedido:new URL(link).searchParams.get('text')});
+ const data=new FormData();
+ Object.entries({_subject:'Pedido '+$('ref').textContent+' - '+$('client').value.trim(),_captcha:'false',Pedido:new URL(link).searchParams.get('text')}).forEach(([k,v])=>data.append(k,v));
  fetch('https://formsubmit.co/ajax/jorrodriguez051@gmail.com',{method:'POST',headers:{Accept:'application/json'},body:data,keepalive:true}).catch(()=>{});
 }
 $('send').onclick=()=>{
